@@ -1,5 +1,6 @@
 {
     "claudeCode.useTerminal": true,
     "claudeCodeChat.permissions.yoloMode": false,
-    "python-envs.defaultEnvManager": "ms-python.python:system"
+    "python-envs.defaultEnvManager": "ms-python.python:system",
+    "python.terminal.executeInFileDir": true
 }
