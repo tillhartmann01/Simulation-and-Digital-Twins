@@ -135,3 +135,9 @@ def process_active_power_data_frame(active_power_df: pd.DataFrame) -> pd.DataFra
 
 
 # Run script as standalone with no interaction between the models ...
+if __name__ == "__main__":
+    topology = pd.read_csv("data/grid_topology.csv")
+    power = pd.read_csv("data/combined_active_power.csv", index_col="snapshots", parse_dates=True)
+    power = process_active_power_data_frame(power)
+    voltages = run_power_flow(topology, power, power.index[0])
+    print(voltages)
