@@ -18,8 +18,8 @@ class RoomFunction:
         """
         Callable method to update the room temperature during the simulation."""
         # Calculate heat loss to the environment
-        heat_loss = (self.room_temp - self.outside_temp) / self.room_tr
+        #heat_loss = (self.room_temp - self.outside_temp) / self.room_tr
 
         # Update room temperature using the discrete-time equation
-        self.room_temp += self.delta_t * (heat_production_from_hp - heat_loss) / self.room_tc
+        self.room_temp =  (self.room_temp * (1 - self.delta_t / (2 * self.room_tr * self.room_tc))  + self.delta_t / self.room_tc * (heat_production_from_hp + self.outside_temp / self.room_tr)) / (1 + self.delta_t / (2 * self.room_tr * self.room_tc))
         return self.room_temp

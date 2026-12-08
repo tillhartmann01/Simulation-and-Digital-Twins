@@ -13,14 +13,20 @@ from room import RoomFunction
 configurations_folder_path = './configurations'
 controller_config, settings_configs = load_configurations(configurations_folder_path)
 
+
+T_out = settings_configs["config 2"]["InitializationSettings"]["initial_conditions"]["room"]["outside_temperature"]
 # 2. Create model instances by wrapping the functions with the Model class 
 electric_grid_model = Model(electric_grid_function)
-heat_pump_model = Model(heat_pump_function)
+heat_pump_model = Model(partial(heat_pump_function, T_hot=318.15, T_cold=T_out + 273.15, eta=0.5))
 room_model = Model(RoomFunction(settings_configs["config 1"]))
 controller_model = Model(partial(controller_function, controller_settings=controller_config))
 
 # 3. Run co-simulation with the given configurations
-models = [electric_grid_model, heat_pump_model, room_model, controller_model]
-manager = Manager(models, settings_configs["config 1"])
-manager.run_simulation()
+#models = [electric_grid_model, heat_pump_model, room_model, controller_model]
+#manager = Manager(models, settings_configs["config 2"])
+#manager.run_simulation()
 
+
+models = [electric_grid_model, heat_pump_model, room_model, controller_model]
+manager = Manager(models, settings_configs["config 2"])
+manager.run_simulation()
