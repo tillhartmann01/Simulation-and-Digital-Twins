@@ -25,9 +25,15 @@ def electric_grid_function(
     active_power_df = process_active_power_data_frame(active_power_df)
 
     # 3. Update active power data frame with smart consumer power setpoint
-    active_power_df = update_active_power_data_frame_with_smart_consumer_power_setpoint(
-        active_power_df, smart_consumer_name_in_active_power_df, smart_consumer_power_setpoint, time_step,
-    )
+    if isinstance(smart_consumer_name_in_active_power_df, str):
+        active_power_df = update_active_power_data_frame_with_smart_consumer_power_setpoint(
+            active_power_df, smart_consumer_name_in_active_power_df, smart_consumer_power_setpoint, time_step,
+        )
+    else:
+        for name, setpoint in zip(smart_consumer_name_in_active_power_df, smart_consumer_power_setpoint):
+            active_power_df = update_active_power_data_frame_with_smart_consumer_power_setpoint(
+                active_power_df, name, setpoint, time_step,
+            )
 
     # 4. Run power flow for the given time step
     consumer_voltage_dict = run_power_flow(grid_topology, active_power_df, time_step)
@@ -36,7 +42,8 @@ def electric_grid_function(
     voltages["consumers"].update(consumer_voltage_dict)
 
     # 6. Update voltages dictionary with smart consumer voltage and rename the key to "smart_consumer"
-    voltages["consumers"]["smart_consumer"] = voltages["consumers"].pop(smart_consumer_name_in_active_power_df)
+    if isinstance(smart_consumer_name_in_active_power_df, str):
+        voltages["consumers"]["smart_consumer"] = voltages["consumers"].pop(smart_consumer_name_in_active_power_df)
 
     return voltages
 
@@ -48,7 +55,7 @@ def update_active_power_data_frame_with_smart_consumer_power_setpoint(
     time_step: pd.DatetimeIndex,
 ) -> pd.DataFrame:
     """Update active power data frame with smart consumer power setpoint."""
-    active_power_df.loc[time_step, smart_consumer_name_in_active_power_df] = smart_consumer_power_setpoint
+    active_power_df.loc[time_step, smart_consumer_name_in_active_power_df] += smart_consumer_power_setpoint
     return active_power_df
 
 

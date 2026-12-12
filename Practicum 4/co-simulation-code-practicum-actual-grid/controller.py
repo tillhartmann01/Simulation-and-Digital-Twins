@@ -46,3 +46,38 @@ def controller_function(
         print()
 
     return power_set_point_hp
+
+
+def temperature_priority_controller(
+    power_set_point_hp: float, voltage: float, temperature: float, controller_settings: dict,
+) -> float:
+    limits = controller_settings['ControllerSettings']['boundary_conditions']
+    actions = controller_settings['ControllerSettings']['actions']
+
+    if temperature > limits['maximum_temperature']:
+        return 0
+    if temperature < limits['minimum_temperature']:
+        return actions['p_change_for_temperature']
+    if voltage < limits['minimum_voltage']:
+        return 0
+    if voltage > limits['maximum_voltage']:
+        return actions['p_change_for_voltage']
+    return power_set_point_hp
+
+
+def equal_priority_controller(
+    power_set_point_hp: float, voltage: float, temperature: float, controller_settings: dict,
+) -> float:
+    limits = controller_settings['ControllerSettings']['boundary_conditions']
+    actions = controller_settings['ControllerSettings']['actions']
+    v_min, v_max = limits['minimum_voltage'], limits['maximum_voltage']
+    t_min, t_max = limits['minimum_temperature'], limits['maximum_temperature']
+
+    voltage_violation = max(v_min - voltage, voltage - v_max, 0) / (v_max - v_min)
+    temperature_violation = max(t_min - temperature, temperature - t_max, 0) / (t_max - t_min)
+
+    if voltage_violation == 0 and temperature_violation == 0:
+        return power_set_point_hp
+    if voltage_violation >= temperature_violation:
+        return 0 if voltage < v_min else actions['p_change_for_voltage']
+    return 0 if temperature > t_max else actions['p_change_for_temperature']

@@ -1,4 +1,6 @@
 """Co-simulation framework module. Contains Model and Manager classes for running the co-simulation."""
+import copy
+
 import matplotlib.pyplot as plt
 import pandas as pd
 
@@ -24,13 +26,14 @@ class Manager:
     models as define in run_co_simulation.py.
     """
     
-    def __init__(self, models: list[Model], settings_configuration: dict):
+    def __init__(self, models: list[Model], settings_configuration: dict, smart_consumers: list[str] = ("Customer_95",)):
         self.models = models
         self.electric_grid = models[0]  # First model is the electric grid
         self.heat_pump = models[1]  # Second model is the heat pump
         self.room = models[2]  # Third model is the room
         self.controller = models[-1]  # Last model is the controller
         self.settings_configuration = settings_configuration
+        self.smart_consumers = list(smart_consumers)
 
     def run_simulation(self):
         # Extract the relevant simulation parameters from the configuration
@@ -51,6 +54,8 @@ class Manager:
         # Smart consumer
         hp_power_setpoint = config['InitializationSettings']['initial_conditions']['heat_pump']['power_set_point']
         room_temperature = config['InitializationSettings']['initial_conditions']['room']['temperature']
+        hp_power_setpoints = [hp_power_setpoint] * len(self.smart_consumers)
+        rooms = [self.room] + [copy.deepcopy(self.room) for _ in self.smart_consumers[1:]]
 
         # Initialize lists to store data for plotting
         times = []
@@ -75,20 +80,24 @@ class Manager:
 
             # Update: compute new state based on the current power setpoint of the heat pump
             all_consumer_voltages = self.electric_grid.calculate(
-                passive_consumer_power_setpoints, hp_power_setpoint, grid_topology, corresponding_time_in_dataframe,
+                passive_consumer_power_setpoints, hp_power_setpoints, grid_topology, corresponding_time_in_dataframe,
+                self.smart_consumers,
             )
-            smart_consumer_voltage = all_consumer_voltages["consumers"]["smart_consumer"]
-            heat_production_from_hp = self.heat_pump.calculate(hp_power_setpoint)
-            room_temperature = self.room.calculate(heat_production_from_hp)
+            smart_consumer_voltage = [all_consumer_voltages["consumers"][name] for name in self.smart_consumers]
+            heat_production_from_hp = [self.heat_pump.calculate(p) for p in hp_power_setpoints]
+            room_temperature = [room.calculate(q) for room, q in zip(rooms, heat_production_from_hp)]
 
             # Adjust power setpoint using the controller
-            hp_power_setpoint =  self.controller.calculate(hp_power_setpoint, smart_consumer_voltage, room_temperature)
+            hp_power_setpoints = [
+                self.controller.calculate(p, v, T)
+                for p, v, T in zip(hp_power_setpoints, smart_consumer_voltage, room_temperature)
+            ]
             print("-----------------------------------------------------------")
-            print(f"New power setpoint: {hp_power_setpoint}")
+            print(f"New power setpoint: {hp_power_setpoints}")
             print("===========================================================")
 
             times.append(time_clock)
-            smart_consumer_power_setpoint_over_time.append(hp_power_setpoint)
+            smart_consumer_power_setpoint_over_time.append(hp_power_setpoints)
             smart_consumer_voltage_over_time.append(smart_consumer_voltage)
             heat_pump_heat_output_over_time.append(heat_production_from_hp)
             temperature_over_time.append(room_temperature)
@@ -114,7 +123,9 @@ class Manager:
         ]
 
         for ax, x, y, title, xlabel, ylabel, color in plots:
-            ax.plot(x, y, color=color)
+            lines = ax.plot(x, y, color=color if len(self.smart_consumers) == 1 else None)
+            if len(self.smart_consumers) > 1:
+                ax.legend(lines, self.smart_consumers)
             ax.set_title(title, color='black')
             ax.set_xlabel(xlabel, color='black')
             ax.set_ylabel(ylabel, color='black')
